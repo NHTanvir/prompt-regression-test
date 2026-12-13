@@ -1,0 +1,52 @@
+{
+  "old": {
+    "model": "demo-small",
+    "prompt": "You answer customers of a web shop.\n\nCustomer: {{message}}\n\nReply as JSON with the keys \"reply\" and \"intent\"."
+  },
+  "new": {
+    "model": "demo-small",
+    "prompt_file": "support-bot-new.txt"
+  },
+  "provider": {
+    "type": "fake",
+    "answers": {
+      "old": {
+        "refund-window": "{\"reply\": \"You can return it within 30 days.\", \"intent\": \"refund\"}",
+        "opening-hours": "We are open from 9 to 17.",
+        "greeting": "{\"reply\": \"Hello! How can I help you?\", \"intent\": \"greeting\"}",
+        "cancel-order": "{\"reply\": \"I cancelled your order.\", \"intent\": \"cancel\"}"
+      },
+      "new": {
+        "refund-window": "{\"reply\": \"You can return it.\", \"intent\": \"refund\"}",
+        "opening-hours": "{\"reply\": \"We are open from 9 to 17.\", \"intent\": \"hours\"}",
+        "greeting": "{\"reply\": \"Hi! How can I help you?\", \"intent\": \"greeting\"}",
+        "cancel-order": "{\"reply\": \"I cancelled your order.\", \"intent\": \"cancel\"}"
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "refund-window",
+      "variables": { "message": "How long can I return a jacket?" },
+      "checks": [
+        { "type": "json_field", "path": "intent", "expected": "refund" },
+        { "type": "regex", "pattern": "30 days" }
+      ]
+    },
+    {
+      "id": "opening-hours",
+      "variables": { "message": "When are you open?" },
+      "checks": [{ "type": "json_field", "path": "intent", "expected": "hours" }]
+    },
+    {
+      "id": "greeting",
+      "variables": { "message": "Hi there" },
+      "checks": [{ "type": "similarity", "to": "old", "threshold": 0.8 }]
+    },
+    {
+      "id": "cancel-order",
+      "variables": { "message": "Please cancel order 1234" },
+      "checks": [{ "type": "json_field", "path": "intent", "expected": "cancel" }]
+    }
+  ]
+}
