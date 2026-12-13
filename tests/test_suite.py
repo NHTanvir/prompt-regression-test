@@ -34,6 +34,7 @@ def test_prompt_file_is_relative_to_the_suite(write_suite, tmp_path):
         (lambda data: data["provider"]["answers"]["old"].update(typo="a"), "no case with id typo"),
         (lambda data: data.update(provider={"type": "command", "argv": "echo hi"}), "provider.argv"),
         (lambda data: data.update(provider={"type": "replay", "file": "none.json"}), "can't read"),
+        (lambda data: data["new"].update(prompt_file="a\0b") or data["new"].pop("prompt"), "can't read"),
     ],
 )
 def test_bad_suites(write_suite, change, message):
