@@ -75,7 +75,8 @@ def _case(data: Any, where: str, templates: dict[str, str]) -> Case:
     return Case(case_id, checks, runs, min_passes, prompts)
 
 
-def load_suite(path: Path) -> Suite:
+def load_suite(path: Path, replay: Path | None = None) -> Suite:
+    """With `replay`, saved outputs are used instead of the provider in the suite."""
     data = check_object(read_json(path), str(path), {*SIDES, "cases", "provider"})
     models, templates = {}, {}
     for side in SIDES:
@@ -86,4 +87,7 @@ def load_suite(path: Path) -> Suite:
     ids = [case.id for case in cases]
     if double := sorted({case_id for case_id in ids if ids.count(case_id) > 1}):
         raise SuiteError(f"cases: id used more than once: {', '.join(double)}")
-    return Suite(models, cases, load_provider(data["provider"], path.parent, set(ids)))
+    provider = load_provider(data["provider"], path.parent, set(ids))
+    if replay is not None:
+        provider = load_provider({"type": "replay", "file": str(replay.absolute())}, path.parent, set(ids))
+    return Suite(models, cases, provider)

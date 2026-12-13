@@ -1,0 +1,12 @@
+{
+  "old": { "model": "plain", "prompt": "Say hello to {{name}}." },
+  "new": { "model": "shout", "prompt": "Say hello to {{name}}." },
+  "provider": { "type": "command", "argv": ["python3", "ask.py"], "timeout": 10 },
+  "cases": [
+    {
+      "id": "hello",
+      "variables": { "name": "Mina" },
+      "checks": [{ "type": "regex", "pattern": "Mina" }]
+    }
+  ]
+}

@@ -1,6 +1,13 @@
 """Show the results."""
 
-from .compare import VERDICTS, CaseResult, SideResult
+import html
+import json
+import os
+import re
+from typing import Any
+
+from .compare import VERDICTS, CaseResult, SideResult, exit_code
+from .suite import Suite
 
 
 def clean(text: str, limit: int | None = None) -> str:
@@ -8,6 +15,17 @@ def clean(text: str, limit: int | None = None) -> str:
     text = " ".join(text.split())
     text = "".join(char if char.isprintable() else f"\\x{ord(char):02x}" for char in text)
     return text if limit is None or len(text) <= limit else text[: limit - 3] + "..."
+
+
+def _difference(old: list[str], new: list[str]) -> str:
+    """The part around the first difference."""
+    pairs = [(clean(left), clean(right)) for left, right in zip(sorted(old), sorted(new), strict=True)]
+    before, after = next((pair for pair in pairs if pair[0] != pair[1]), ("", ""))
+    if before == after:
+        return "only spaces or line breaks differ"
+    start = len(os.path.commonprefix([before, after])) - 15
+    texts = (f"...{text[start:]}" if start > 3 else text for text in (before, after))
+    return " -> ".join(f'"{clean(text, 40)}"' for text in texts)
 
 
 def detail(result: CaseResult) -> str:
@@ -19,10 +37,7 @@ def detail(result: CaseResult) -> str:
     if result.verdict == "fixed":
         return f"was {old.failures[0]}"
     if result.verdict == "changed":
-        before, after = next(
-            pair for pair in zip(sorted(old.outputs), sorted(new.outputs), strict=True) if pair[0] != pair[1]
-        )
-        return f'"{clean(before, 40)}" -> "{clean(after, 40)}"'
+        return _difference(old.outputs, new.outputs)
     return ""
 
 
@@ -57,3 +72,58 @@ def as_table(results: list[CaseResult]) -> str:
         for row in rows
     ]
     return "\n".join([*lines, "", summary_line(results)])
+
+
+def _cell(text: str) -> str:
+    """Model output must not break the table or add its own markup."""
+    text = html.escape(text, quote=False).replace("\\", "&#92;")
+    return re.sub(r"([|`*_~\[\]])", r"\\\1", text)
+
+
+def as_markdown(results: list[CaseResult]) -> str:
+    lines = ["# Prompt regression report", "", summary_line(results).replace("_", " "), ""]
+    lines += ["| Case | Verdict | Old | New | Detail |", "|---|---|---|---|---|"]
+    for item in results:
+        verdict = item.verdict.replace("_", " ")
+        shown = f"**{verdict}**" if item.verdict in ("regressed", "error") else verdict
+        cells = [_cell(clean(item.case.id)), shown, score(item, item.old), score(item, item.new)]
+        lines.append(f"| {' | '.join([*cells, _cell(clean(detail(item), 300))])} |")
+    return "\n".join(lines) + "\n"
+
+
+def as_json(suite: Suite, results: list[CaseResult]) -> str:
+    def side(result: SideResult) -> dict[str, Any]:
+        return {
+            "passes": result.passes,
+            "outputs": result.outputs,
+            "failures": result.failures,
+            "error": result.error,
+        }
+
+    cases = [
+        {
+            "id": item.case.id,
+            "verdict": item.verdict,
+            "runs": item.case.runs,
+            "min_passes": item.case.min_passes,
+            "old": side(item.old),
+            "new": side(item.new),
+        }
+        for item in results
+    ]
+    report = {
+        "exit_code": exit_code(results),
+        "models": suite.models,
+        "summary": summary(results),
+        "cases": cases,
+    }
+    return json.dumps(report, indent=2) + "\n"
+
+
+def as_answers(results: list[CaseResult]) -> str:
+    """Outputs in the form the replay provider reads. Sides with an error are left out."""
+    answers = {
+        name: {item.case.id: side.outputs for item in results if not (side := getattr(item, name)).error}
+        for name in ("old", "new")
+    }
+    return json.dumps(answers, indent=2) + "\n"
