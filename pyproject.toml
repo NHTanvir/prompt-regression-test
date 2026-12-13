@@ -1,0 +1,35 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "prompt-regression-test"
+version = "0.1.0"
+description = "Run the same cases on an old and a new prompt or model and flag what changed"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "NHTanvir" }]
+keywords = ["llm", "prompt-testing", "regression-testing", "evals", "cli", "ai-agents"]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.14"]
+
+[project.scripts]
+prompt-regression-test = "prompt_regression_test.cli:main"
+
+[project.urls]
+Repository = "https://github.com/NHTanvir/prompt-regression-test"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["B", "E", "F", "I", "UP"]
+ignore = ["E501"]
