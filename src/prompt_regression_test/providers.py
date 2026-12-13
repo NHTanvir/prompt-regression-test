@@ -44,6 +44,7 @@ class CommandProvider:
 
     def ask(self, side: str, case_id: str, run: int, model: str, prompt: str) -> str:
         try:
+            question = prompt.encode("utf-8")
             process = subprocess.Popen(
                 self.argv,
                 cwd=self.folder,
@@ -56,7 +57,7 @@ class CommandProvider:
         except (OSError, ValueError) as error:
             raise ProviderError(f"can't start the command: {error}") from error
         try:
-            out, err = process.communicate(prompt.encode("utf-8", "replace"), timeout=self.timeout)
+            out, err = process.communicate(question, timeout=self.timeout)
         except subprocess.TimeoutExpired as error:
             raise ProviderError(f"no answer after {self.timeout:g} seconds") from error
         finally:
@@ -76,7 +77,7 @@ def _stop(process: subprocess.Popen) -> None:
     if hasattr(os, "killpg"):
         try:
             os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
+        except (ProcessLookupError, PermissionError):
             pass
     else:
         process.kill()
